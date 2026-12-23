@@ -44,8 +44,8 @@ sign('SAFE ZONE ENDS',0,2.6,-5.8);sign('SHOP  >  MIRROR',5.8,2.6,0,-Math.PI/2);
 const btns=[];function button(label,w,h,x,y,z,fn,p=scene,ry=0){const m=text(label,w,h,'#1d4f73');m.position.set(x,y,z);m.rotation.y=ry;m.fn=fn;p.add(m);btns.push(m);return m}
 
 // computer
-solid(1.8,.75,.7,'#5a4632',-3,.375,-1.6);box(1.7,1.15,.08,'#111',-3,1.45,-1.95);
-const pc=new T.Group();pc.position.set(-3,1.45,-1.89);scene.add(pc);
+solid(1.8,.35,.3,'#5a4632',-3,.175,-1.85);box(1.7,1.15,.08,'#111',-3,1,-1.95);
+const pc=new T.Group();pc.position.set(-3,1,-1.89);scene.add(pc);
 let typed='',unlocked=false,fly=false,god=false,hammer=null;
 function show(screen){pc.children.slice().forEach(c=>{pc.remove(c);if(c.fn)btns.splice(btns.indexOf(c),1)});
  const title=(s)=>{const m=text(s,1.6,.16);m.position.y=.47;pc.add(m)};
@@ -78,7 +78,7 @@ function hat(i){const[, ,s,c]=items[i],g=new T.Group();
  if(s===2)mesh(new T.ConeGeometry(.09,.24,12),c,0,.11,0,g);if(s===3)mesh(new T.TorusGeometry(.11,.02,8,20),c,0,.09,0,g).rotation.x=1.57;if(s===4)[-.08,.08].forEach(x=>mesh(new T.ConeGeometry(.03,.13,8),c,x,.05,0,g));return g}
 let worn=null;function wear(){if(worn)head.remove(worn);worn=S.hat>=0?hat(S.hat):null;if(worn){worn.position.y=.15;head.add(worn)}}
 items.forEach((it,i)=>{const x=8+(i%4)*2.3,z=[-4,0,4][i/4|0];solid(1,.6,.6,'#6b5338',x,.3,z);const h=hat(i);h.position.set(x,.75,z);scene.add(h);
- const b=button('',.8,.3,x,1.15,z,()=>{if(!S.owned.includes(i)){if(S.coins<it[1])return beep(90,.3);S.coins-=it[1];S.owned.push(i);S.hat=i}else S.hat=S.hat===i?-1:i;save();wear();label();show('main')},scene,-Math.PI/2);b.item=i});
+ const b=button('',.8,.3,x,.95,z,()=>{if(!S.owned.includes(i)){if(S.coins<it[1])return beep(90,.3);S.coins-=it[1];S.owned.push(i);S.hat=i}else S.hat=S.hat===i?-1:i;save();wear();label();show('main')},scene,-Math.PI/2);b.item=i});
 function label(){btns.forEach(b=>{if(b.item!==undefined)b.set(`${items[b.item][0]}\n${S.owned.includes(b.item)?'OWNED':items[b.item][1]+' coins'}`)})}
 
 // leaderboard (this headset only)
@@ -103,7 +103,7 @@ let ac;function beep(f,d,type='sawtooth'){ac=ac||new AudioContext();ac.resume();
 // online play: first player with a code hosts, friends connect to the host
 let peer=null,host=false,conns=[],mic=null,netT=0;const others={},banned=new Set();
 if(!S.id){S.id=Math.random().toString(36).slice(2,9);save()}
-let status='offline';const stat=sign(status,-3,2.3,-1.9,0,1.7,.22);const say=s=>{status=s;stat.set(s)};
+let status='offline';const stat=sign(status,-3,1.75,-1.9,0,1.7,.22);const say=s=>{status=s;stat.set(s)};
 function leave(){if(peer)peer.destroy();peer=null;conns=[];host=false;Object.keys(others).forEach(drop)}
 function drop(id){const o=others[id];if(o){scene.remove(o.g);if(o.audio)o.audio.srcObject=null;delete others[id]}}
 function join(){leave();if(!/^\d+$/.test(S.room))return;say('connecting...');const rid='wardapes-'+S.room;
@@ -178,19 +178,22 @@ R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;cool-=dt;cons
  // turning, with a big deadzone for stick drift
  const x=hands[1].pad?.axes[2]||0;let a=0;if(S.turn==='smooth'&&Math.abs(x)>.35)a=-x*dt*2;if(S.turn==='snap'){if(Math.abs(x)>.7&&!turned){a=-Math.sign(x)*Math.PI/4;turned=true}if(Math.abs(x)<.35)turned=false}
  if(a){const o=rig.position.clone().sub(hp).applyAxisAngle(V(0,1,0),a);rig.position.set(hp.x+o.x,rig.position.y,hp.z+o.z);rig.rotation.y+=a;hands.forEach(h=>h.anchor=null);rig.updateMatrixWorld(true)}
- // hands: push off floor and solids
+ // arm walking: fall first, then planted hands push the body
+ if(!scare){if(fly)vel.set(0,0,0);else vel.y=Math.max(vel.y-9.8*dt,-8);rig.position.addScaledVector(vel,dt);rig.updateMatrixWorld(true);cam.getWorldPosition(hp)}
  const move=V();let touching=0;
- hands.forEach(h=>{const p=V();if(vr&&h.src)h.src.getWorldPosition(p);else p.copy(V(h.side*.25,-.35,-.4)).applyMatrix4(cam.matrixWorld);
-  let hit=p.y<.07||solids.some(b=>b.distanceToPoint(p)<.07);
-  if(vr&&hit&&!scare){if(!h.anchor){h.anchor=p.clone();if(p.y<.07)h.anchor.y=.07}const d=h.anchor.clone().sub(p);if(d.length()>.5)h.anchor=null;else{move.add(d);touching++}}else h.anchor=null;
-  h.g.position.copy(h.anchor||p);if(h.src&&vr)h.src.getWorldQuaternion(h.g.quaternion);else h.g.quaternion.copy(cam.quaternion);
-  if(cool<0&&!scare){const b=btns.find(b=>{const l=b.worldToLocal(p.clone()),g=b.geometry.parameters;return Math.abs(l.z)<.07&&Math.abs(l.x)<g.width/2&&Math.abs(l.y)<g.height/2});if(b){cool=.45;beep(500,.06,'square');b.fn()}}});
+ hands.forEach(h=>{const p=V();if(vr&&h.src){h.src.getWorldPosition(p);p.sub(hp).multiplyScalar(1.35).add(hp)}else p.copy(V(h.side*.25,-.3,-.4)).applyMatrix4(cam.matrixWorld);
+  const q=p.clone();let top=false;if(q.y<.07){q.y=.07;top=true}
+  solids.forEach(bx=>{const e=bx.clone().expandByScalar(.06);if(!e.containsPoint(q))return;let best=9,ax,val;['x','y','z'].forEach(k=>[e.min[k],e.max[k]].forEach(v=>{if(Math.abs(q[k]-v)<best){best=Math.abs(q[k]-v);ax=k;val=v}}));q[ax]=val;if(ax==='y')top=true});
+  const hit=vr&&!scare&&(q.distanceTo(p)>0||p.y<.09);
+  if(hit){if(!h.anchor)h.anchor=q.clone();if(!top)h.anchor.y-=.9*dt;const d=h.anchor.clone().sub(p);if(d.length()>1)h.anchor=null;else{move.add(d);touching++}}else h.anchor=null;
+  h.g.position.copy(h.anchor||q);if(h.src&&vr)h.src.getWorldQuaternion(h.g.quaternion);else h.g.quaternion.copy(cam.quaternion);
+  if(cool<0&&!scare){const bt=btns.find(k=>{const l=k.worldToLocal(p.clone()),g=k.geometry.parameters;return Math.abs(l.z)<.09&&Math.abs(l.x)<g.width/2&&Math.abs(l.y)<g.height/2});if(bt){cool=.45;beep(500,.06,'square');bt.fn()}}});
  if(!scare){
-  if(touching){move.divideScalar(touching);rig.position.add(move);vel.copy(move).divideScalar(dt||1).clampLength(0,6)}
-  else{if(!fly)vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt)}
-  if(!vr){const f=V(dir.x,0,dir.z).normalize(),s=V(-f.z,0,f.x);rig.position.addScaledVector(f,((keys.KeyW||0)-(keys.KeyS||0))*3*dt).addScaledVector(s,((keys.KeyD||0)-(keys.KeyA||0))*3*dt)}
-  if(fly){vel.set(0,0,0);if(hands[1].pad?.buttons[0].pressed)rig.position.addScaledVector(dir,4*dt)}
-  if(rig.position.y<0){rig.position.y=0;vel.y=0;vel.x*=.85;vel.z*=.85}
+  if(touching){move.divideScalar(touching);rig.position.add(move);vel.copy(move).divideScalar(dt||1).clampLength(0,6.5)}
+  if(!vr){const f=V(dir.x,0,dir.z).normalize(),sd=V(-f.z,0,f.x);rig.position.addScaledVector(f,((keys.KeyW||0)-(keys.KeyS||0))*3*dt).addScaledVector(sd,((keys.KeyD||0)-(keys.KeyA||0))*3*dt)}
+  if(fly&&hands[1].pad?.buttons[0].pressed)rig.position.addScaledVector(dir,4*dt);
+  // no legs: the ape's belly rests on the floor
+  rig.updateMatrixWorld(true);cam.getWorldPosition(hp);if(hp.y<.75){rig.position.y+=.75-hp.y;hp.y=.75;if(vel.y<0)vel.y=0;if(!touching){vel.x*=.8;vel.z*=.8}}
   // keep head out of walls
   rig.updateMatrixWorld(true);cam.getWorldPosition(hp);solids.forEach(b=>{if(b.max.y<hp.y-.2)return;const c=b.clampPoint(hp,V()),d=hp.clone().sub(c);d.y=0;const l=d.length();if(l>0&&l<.22){d.multiplyScalar((.22-l)/l);rig.position.add(d);hp.add(d)}});
  }
