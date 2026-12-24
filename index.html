@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ward Apes</title>
 <style>body{margin:0;background:#06090d;font-family:sans-serif}#go{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:14px 28px;font-size:20px;background:#3aa0ff;border:0;border-radius:6px}</style></head>
@@ -84,14 +83,24 @@ const hands=[0,1].map(i=>{const g=new T.Group();av.add(g);F(ball(.07,S.color,0,0
 function fingers(p,fur,side){return [-.045,0,.045,.075].map((x,i)=>{x*=-side;const a=new T.Group(),b=new T.Group();a.position.set(x,0,i===3?0:-.05);if(i===3)a.rotation.y=.9*side;p.add(a);b.position.z=-.055;a.add(b);[a,b].forEach(j=>fur.push(box(.028,.028,.06,S.color,0,0,-.028,j)));return[a,b]})}
 function curl(f,grip,trig){f.forEach((j,i)=>{const c=i===2||i===3?trig:grip;j[0].rotation.x=-c*1.3;j[1].rotation.x=-c*1.5})}
 hands.forEach(h=>{h.f=fingers(h.g,fur,h.side);h.c=[0,0]});
-function dress(head,torso,fur){const c=S.color,F=m=>(fur.push(m),m),skin='#2b2220';
- torso.geometry=new T.SphereGeometry(.19,16,12);torso.scale.set(1.3,.95,.85);
- [-1,1].forEach(e=>{F(ball(.11,c,e*.17,.07,0,torso));ball(.085,skin,e*.075,.04,-.125,torso).scale.set(1,.75,.55)});
- F(ball(.14,c,0,-.13,.01,torso));ball(.09,skin,0,-.11,-.1,torso).scale.set(1,1.1,.55);F(ball(.13,c,0,.09,.08,torso));
- ball(.085,skin,0,-.07,-.13,head).scale.set(1.15,.8,.8);[-.022,.022].forEach(x=>ball(.012,'#000',x,-.045,-.2,head));box(.09,.008,.01,'#000',0,-.095,-.198,head);
- F(box(.25,.045,.07,c,0,.065,-.14,head));F(ball(.1,c,0,.1,.04,head)).scale.set(.8,1.1,1.3)}
-function thick(arms){arms.forEach((m,i)=>m.geometry=i%2?new T.CylinderGeometry(.08,.06,1,10):new T.CylinderGeometry(.062,.095,1,10))}
-dress(head,torso,fur);thick(hands.flatMap(h=>h.arm));
+const fc=document.createElement('canvas');fc.width=fc.height=128;const fg2=fc.getContext('2d');fg2.fillStyle='#d8d8d8';fg2.fillRect(0,0,128,128);
+for(let i=0;i<2600;i++){const v=120+Math.random()*135|0,x=Math.random()*128,y=Math.random()*128;fg2.strokeStyle=`rgb(${v},${v},${v})`;fg2.beginPath();fg2.moveTo(x,y);fg2.lineTo(x+Math.random()*3-1.5,y+4+Math.random()*7);fg2.stroke()}
+const furTex=new T.CanvasTexture(fc);furTex.wrapS=furTex.wrapT=T.RepeatWrapping;furTex.repeat.set(2,2);
+const furry=list=>list.forEach(m=>{m.material.map=furTex;m.material.needsUpdate=true});
+function dress(head,torso,fur){const c=S.color,F=m=>(fur.push(m),m),skin='#3b302c',dk='#241c1a';
+ const oval=(r,col,x,y,z,p,sx,sy,sz)=>{const m=ball(r,col,x,y,z,p);m.scale.set(sx,sy,sz);return m};
+ head.clear();F(oval(.16,c,0,.005,.025,head,1,1.04,1));F(oval(.09,c,0,.12,.045,head,.85,1,1.25));
+ oval(.115,skin,0,-.01,-.075,head,1.02,1.08,.75);oval(.085,'#4a3b35',0,-.078,-.125,head,1.15,.82,.9);
+ [-1,1].forEach(e=>{oval(.033,dk,e*.047,.022,-.146,head,1.15,.85,.55);ball(.017,'#5a2e12',e*.047,.02,-.158,head);ball(.009,'#000',e*.047,.02,-.172,head);ball(.0035,'#fff',e*.043,.027,-.18,head);
+  oval(.055,skin,e*.047,.058,-.138,head,1.2,.42,.7).rotation.z=e*.2;oval(.013,'#0c0807',e*.022,-.055,-.199,head,1,.8,.6);
+  F(oval(.052,c,e*.16,.02,.035,head,.55,1.1,.85));oval(.031,skin,e*.178,.02,.02,head,.4,1.1,.8)});
+ box(.085,.006,.012,'#0c0807',0,-.103,-.2,head);
+ torso.geometry=new T.SphereGeometry(.19,24,18);torso.scale.set(1.28,.98,.85);
+ [-1,1].forEach(e=>{F(oval(.108,c,e*.155,.065,.005,torso,1,1,1));});oval(.125,skin,0,.015,-.135,torso,1.12,1,.55);F(oval(.085,c,0,.19,.02,torso,1,1.25,1));
+ F(oval(.14,c,0,-.13,.015,torso,.95,1,1));oval(.095,skin,0,-.095,-.125,torso,1,1.1,.6);F(oval(.13,c,0,.085,.075,torso,1.15,.95,1))}
+const shape=pts=>new T.LatheGeometry(pts.map(([r,y])=>new T.Vector2(r,y)),14);
+function thick(arms){const up=shape([[0,-.57],[.07,-.5],[.102,-.25],[.094,.1],[.066,.45],[0,.56]]),low=shape([[0,-.56],[.062,-.47],[.093,-.2],[.08,.15],[.05,.47],[0,.54]]);arms.forEach((m,i)=>m.geometry=i%2?low:up)}
+dress(head,torso,fur);thick(hands.flatMap(h=>h.arm));furry(fur);
 function paint(){fur.forEach(m=>m.material.color.set(S.color))}
 function limb(m,a,b){m.position.copy(a).lerp(b,.5);m.scale.y=a.distanceTo(b);m.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize())}
 const nameTag=text('',.7,.3,null);scene.add(nameTag);function tag(){nameTag.set((unlocked?'DEV\n':admin?'ADMIN\n':'')+S.name)}
@@ -236,7 +245,7 @@ function ape(){const g=new T.Group();scene.add(g);const fur=[],F=m=>(fur.push(m)
  F(ball(.17,'#888',0,0,.03,head));box(.22,.17,.06,'#e8cfa8',0,-.02,-.13,head);[-.055,.055].forEach(x=>{ball(.038,'#fff',x,.015,-.16,head);ball(.018,'#000',x,.015,-.195,head)});
  const torso=F(mesh(new T.CylinderGeometry(.22,.13,.4,12),'#888',0,0,0,g));
  const hands=[0,1].map(()=>F(ball(.07,'#888',0,0,0,g))),arms=[0,1,2,3].map(()=>F(mesh(new T.CylinderGeometry(.055,.05,1,8),'#888',0,0,0,g)));
- dress(head,torso,fur);thick(arms);const fing=hands.map((h,i)=>fingers(h,fur,i?1:-1));const tg=text('',.7,.3,null);g.add(tg);return{fing,g,fur,head,torso,hands,arms,tag:tg}}
+ dress(head,torso,fur);thick(arms);const fing=hands.map((h,i)=>fingers(h,fur,i?1:-1));furry(fur);const tg=text('',.7,.3,null);g.add(tg);return{fing,g,fur,head,torso,hands,arms,tag:tg}}
 function strike(m,type,dir){beep(80,.4);if(type==='punch'){m.g.position.x+=dir[0]*.8;m.g.position.z=Math.min(m.g.position.z+dir[1]*.8,-6.5);m.stun=performance.now()+900;return}if(type==='ban')m.ban=performance.now()+3600000;m.g.position.copy(m.home)}
 
 // blood: floor pools and a splattered view
