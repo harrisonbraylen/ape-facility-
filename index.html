@@ -49,7 +49,7 @@ const slab=(w,d,x,y,z,c)=>box(w,.1,d,c,x,y,z);slab(60,36,0,3.9,-112,'#6e6230');s
 const ramp=box(6,.1,12.65,'#8a7a40',27,1.95,-88);ramp.rotation.x=Math.atan(1/3);
 light(0,3,-105,'#ffe98a');light(0,6.8,-112,'#ffe98a');
 function sign(s,x,y,z,ry=0,w=2,h=.4){const m=text(s,w,h);m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);return m}
-sign('STAIRS UP',27,2.6,-80.5);sign('v0.10',0,2.2,5.8,Math.PI,1,.3);sign('SAFE ZONE ENDS',0,2.6,-5.8);sign('SHOP  >  MIRROR',5.8,2.6,0,-Math.PI/2);
+sign('STAIRS UP',27,2.6,-80.5);sign('v0.11',0,2.2,5.8,Math.PI,1,.3);sign('SAFE ZONE ENDS',0,2.6,-5.8);sign('SHOP  >  MIRROR',5.8,2.6,0,-Math.PI/2);
 
 const btns=[];function button(label,w,h,x,y,z,fn,p=scene,ry=0){const m=text(label,w,h,'#1d4f73');m.position.set(x,y,z);m.rotation.y=ry;m.fn=fn;p.add(m);btns.push(m);return m}
 
@@ -335,10 +335,55 @@ onkeydown=e=>keys[e.code]=1;onkeyup=e=>keys[e.code]=0;
 onmousemove=e=>{if(e.buttons===2){yaw-=e.movementX*.004;pitch-=e.movementY*.004}};oncontextmenu=e=>e.preventDefault();
 R.domElement.onclick=e=>{const r=new T.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);const h=r.intersectObjects(btns)[0];if(h)h.object.fn()};
 document.getElementById('go').onclick=async()=>{if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))return alert('No VR headset found. Desktop: WASD, right-drag to look, click buttons.');
- cam.position.set(0,0,0);try{mic=mic||await navigator.mediaDevices.getUserMedia({audio:true});record2(mic);listen()}catch(e){}if(peer)join();R.xr.setSession(await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}));beep(200,.1)};
+ cam.position.set(0,0,0);ambience();try{mic=mic||await navigator.mediaDevices.getUserMedia({audio:true});record2(mic);listen()}catch(e){}if(peer)join();R.xr.setSession(await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}));beep(200,.1)};
 
 const mirror=new T.Group();scene.add(mirror);const refl=new T.Matrix4().set(-1,0,0,36, 0,1,0,0, 0,0,1,0, 0,0,0,1);let copies=[],copyKey='';
 show('main');tag();wear();label();lb();button('BACK TO FACILITY',1.4,.3,GX,1,-11,()=>setMode(0),scene,Math.PI);button('BACK TO FACILITY',1.4,.3,GX,1,-12.5,()=>setMode(0));
+
+// ===== v0.11 hell pass: textures, glow, embers, decor, ambience =====
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.35;
+scene.background.set('#0d0203');scene.fog.color.set('#1a0405');scene.fog.near=5;scene.fog.far=32;hemi.color.set('#c9908a');hemi.groundColor.set('#2a0805');
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function paintTex(size,fn){const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');fn(g,size);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
+const grime=(g,n,cols,max)=>{for(let i=0;i<n;i++){g.fillStyle=cols[i%cols.length];g.beginPath();g.arc(rnd(0,512),rnd(0,512),1+Math.random()**4*max,0,7);g.fill()}};
+const drips=(g,n)=>{for(let i=0;i<n;i++){const x=rnd(0,512),l=rnd(60,380),w=rnd(2,7),gr=g.createLinearGradient(0,0,0,l);gr.addColorStop(0,'rgba(75,0,4,.9)');gr.addColorStop(1,'rgba(75,0,4,0)');g.fillStyle=gr;g.fillRect(x,0,w,l)}};
+const cracks=(g,n,col,w)=>{g.strokeStyle=col;g.lineWidth=w;for(let i=0;i<n;i++){let x=rnd(0,512),y=rnd(0,512);g.beginPath();g.moveTo(x,y);for(let j=0;j<9;j++){x+=rnd(-28,28);y+=rnd(-28,28);g.lineTo(x,y)}g.stroke()}};
+const concrete=paintTex(512,g=>{g.fillStyle='#8d827a';g.fillRect(0,0,512,512);grime(g,2400,['rgba(20,12,10,.18)','rgba(190,180,165,.14)','rgba(90,45,20,.16)'],22);cracks(g,14,'rgba(10,4,4,.7)',2);drips(g,16)});
+const paper=paintTex(512,g=>{g.fillStyle='#b3a14f';g.fillRect(0,0,512,512);for(let x=0;x<512;x+=32){g.fillStyle='rgba(80,60,10,.25)';g.fillRect(x,0,7,512)}grime(g,900,['rgba(50,30,5,.2)','rgba(20,25,5,.18)'],30);drips(g,8);cracks(g,5,'rgba(30,15,0,.6)',2)});
+const stone=paintTex(512,g=>{g.fillStyle='#6f6660';g.fillRect(0,0,512,512);grime(g,2200,['rgba(0,0,0,.25)','rgba(180,170,160,.12)','rgba(80,5,5,.14)'],18);g.strokeStyle='#140b0b';g.lineWidth=6;for(let y=0;y<512;y+=128){for(let x=(y/128%2)*64;x<512;x+=128)g.strokeRect(x,y,128,128)}cracks(g,22,'rgba(8,0,0,.8)',2)});
+// walls and tables: real texture scale, extra vertices so lights shade them
+scene.children.slice().forEach(o=>{if(!o.isMesh||o.geometry.type!=='BoxGeometry')return;const{width:w,height:h,depth:d}=o.geometry.parameters;if(Math.max(w,d,h)<.9)return;
+ const seg=v=>Math.max(1,Math.min(40,Math.round(v/1.2))),geo=new T.BoxGeometry(w,h,d,seg(w),seg(h),seg(d)),uv=geo.attributes.uv,n=geo.attributes.normal,p=geo.attributes.position;
+ for(let i=0;i<uv.count;i++){const X=p.getX(i),Y=p.getY(i),Z=p.getZ(i),nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i));uv.setXY(i,(nx>.5?Z:X)/3.2,(ny>.5?Z:Y)/3.2)}
+ o.geometry=geo;const yellow=o.material.color.r>.3&&o.material.color.b<.2;o.material.map=yellow?paper:concrete;if(h>2)o.material.color.set(yellow?'#d8c9a0':'#b9a7a2');o.material.needsUpdate=true});
+floor.geometry=new T.PlaneGeometry(90,180,75,150);floor.material.map=stone;stone.repeat.set(36,72);floor.material.color.set('#c8b4ae');
+// glowing cracks that pulse under the hell side
+const lavaTex=paintTex(512,g=>{g.shadowColor='#ff3a00';g.shadowBlur=14;cracks(g,26,'#ff5a10',4);cracks(g,30,'#a00800',2)});lavaTex.repeat.set(8,8);
+const lava=new T.Mesh(new T.PlaneGeometry(58,60),new T.MeshBasicMaterial({map:lavaTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));lava.rotation.x=-Math.PI/2;lava.position.set(0,.015,-49);scene.add(lava);
+// fake bloom
+const glowTex=paintTex(128,g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.4)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
+function glow(color,size,x,y,z,p=scene){const m=new T.Sprite(new T.SpriteMaterial({map:glowTex,color,blending:T.AdditiveBlending,depthWrite:false,transparent:true}));m.scale.setScalar(size);m.position.set(x,y,z);p.add(m);return m}
+scene.children.filter(o=>o.isPointLight).forEach(l=>glow(l.color,1.3,l.position.x,l.position.y,l.position.z));
+mons.forEach(m=>[-1,1].forEach(e=>glow('#ff3000',.16,e*.08,m.h.position.y+.05,m.h.position.z+.2,m.g)));
+// candles with flickering flames
+const flames=[];[[-5.5,-5.5],[5.5,-5.5],[-1.7,-9],[1.7,-13],[-1.7,-16],[-8,-20],[8,-20],[-14,-33],[14,-33],[-3,-38],[22,-48],[-22,-62],[9,-70],[-9,-78],[GX-6,-20],[GX+8,-34],[GX-12,-48],[GX+4,-62]].forEach(([x,z])=>{for(let i=0;i<3;i++){const X=x+rnd(-.2,.2),Z=z+rnd(-.2,.2),h=rnd(.12,.34);mesh(new T.CylinderGeometry(.035,.045,h,7),'#d8c8a8',X,h/2,Z);flames.push(glow('#ff8a20',.24,X,h+.05,Z))}});
+// hanging chains, bone piles, scrawls on the walls
+const inst=(geo,color,count,fn)=>{const m=new T.InstancedMesh(geo,mat(color),count),d=new T.Object3D();for(let i=0;i<count;i++){fn(d,i);d.updateMatrix();m.setMatrixAt(i,d.matrix)}scene.add(m)};
+const hooks=[...Array(26)].map((_,i)=>[i<6?(i%2?1.4:-1.4):rnd(-27,27),i<6?-7-i*1.8:rnd(-20,-78)]);
+inst(new T.TorusGeometry(.055,.014,5,8),'#4a3a34',26*14,(d,i)=>{const[x,z]=hooks[i/14|0],k=i%14;d.position.set(x,3.2-k*.09,z);d.rotation.set(0,k%2*1.57,0)});
+inst(new T.CylinderGeometry(.025,.025,.42,6),'#bfae8e',260,(d,i)=>{const c=i%13;d.position.set((c*11%52)-26+rnd(-.5,.5),.05+rnd(0,.08),-20-(c*17%58)+rnd(-.5,.5));d.rotation.set(1.57,0,rnd(0,6.3))});
+const scrawl=(txt,x,y,z,ry)=>{const m=new T.Mesh(new T.PlaneGeometry(2.6,.9),new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:paintTex(512,g=>{g.fillStyle='#8a0208';g.font='bold 92px serif';g.textAlign='center';g.fillText(txt,256,250);for(let i=0;i<26;i++)g.fillRect(rnd(40,470),rnd(235,265),rnd(2,6),rnd(20,130))})}));m.position.set(x,y,z);m.rotation.y=ry;scene.add(m)};
+scrawl('GET OUT',-1.83,1.6,-12,1.57);scrawl('IT HEARS YOU',1.83,1.5,-9,-1.57);scrawl('TURN BACK',0,1.8,-129.8,0);scrawl('RUN',-29.8,1.6,-40,1.57);scrawl('NO WAY OUT',29.8,1.7,-55,-1.57);
+// drifting embers around you
+const EM=700,epos=new Float32Array(EM*3);for(let i=0;i<EM;i++)epos.set([rnd(-9,9),rnd(0,3.5),rnd(-9,9)],i*3);
+const egeo=new T.BufferGeometry();egeo.setAttribute('position',new T.BufferAttribute(epos,3));
+const embers=new T.Points(egeo,new T.PointsMaterial({color:'#ff6a20',size:.035,map:glowTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));embers.frustumCulled=false;scene.add(embers);
+// low drone, distant screams and bangs
+let drone,nextFx=0;function ambience(){if(drone)return;ac=ac||new AudioContext();ac.resume();drone=ac.createGain();drone.gain.value=.07;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=180;f.connect(drone).connect(ac.destination);[36,36.7,54.2].forEach(hz=>{const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.connect(f);o.start()})}
+function hellStep(t,dt,hp){const deep=hp.z<-6.2;
+ for(let i=0;i<EM;i++){let y=epos[i*3+1]+dt*(.15+i%7*.05);epos[i*3+1]=y>3.6?0:y;epos[i*3]+=Math.sin(t/700+i)*dt*.2}egeo.attributes.position.needsUpdate=true;embers.position.set(hp.x,hp.y<3.5?0:4,hp.z);embers.material.opacity=deep?1:.25;
+ flames.forEach((f,i)=>f.scale.setScalar(.22+Math.sin(t/70+i*2.3)*.04+Math.random()*.03));lava.material.opacity=.45+Math.sin(t/600)*.25;lavaTex.offset.x=t/90000;
+ if(drone&&deep&&t>nextFx){nextFx=t+6000+Math.random()*9000;Math.random()<.5?beep(rnd(500,900),1.8,'sine'):beep(rnd(45,80),.5,'square')}}
 
 R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;cool-=dt;const vr=R.xr.isPresenting;
  if(!vr){cam.rotation.set(pitch,yaw,0,'YXZ')}
@@ -426,5 +471,6 @@ R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;cool-=dt;cons
  // dread: heartbeat and failing lights speed up as something closes in
  if(!scare&&out&&near<8){if(t>beat){beat=t+250+near*110;beep(70,.15,'sine')}hemi.intensity=Math.random()<.08?.15:.65}else hemi.intensity=.65;
  bits.forEach(b=>{b.v.y-=5*dt;b.position.addScaledVector(b.v,dt);if(b.position.y<.02){b.position.y=.02;b.v.set(0,0,0)}});
+ hellStep(t,dt,hp);
  R.render(scene,cam)});
 </script></body></html>
